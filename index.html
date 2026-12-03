@@ -33,6 +33,25 @@ li small{display:block;font-size:3vh;font-weight:400;opacity:.8;text-align:right
 li small.h{text-align:left;font-family:"Nirmala UI","Mangal","Noto Sans Devanagari","Segoe UI",Arial,sans-serif}
 .s.p img{max-height:62vh;max-width:88vw;border-radius:1.5vh;box-shadow:0 1vh 4vh #0006}
 .s.p .by{font-style:normal}
+.s.sch{justify-content:flex-start;padding:1.2vh 2vw .8vh;background:#fff;color:#14137a}
+.sh{width:100%;text-align:center;margin-bottom:1vh}
+.sh h2{margin:0;font-size:4.2vh;line-height:1.2}
+.sd{font-size:2.6vh;opacity:.8;margin-top:.3vh}
+.cols{display:-webkit-box;display:-webkit-flex;display:flex;width:100%;justify-content:center}
+.col{margin:0 .8vw}
+.col table{width:100%;border-collapse:collapse;font-size:3vh;line-height:1.15}
+.col th{background:#1d1ba0;color:#fff;font-size:2.1vh;text-align:left;padding:.7vh 1vh;line-height:1.1}
+.col td{padding:.7vh 1vh;border-bottom:.25vh solid #c9ccf0;text-align:left;vertical-align:middle}
+.col tr.sub td{background:#e8eaff;font-weight:700;font-size:2.6vh;color:#1d1ba0}
+.col td.nm{white-space:nowrap;font-weight:600}
+.col td.nm small{font-weight:400;opacity:.7;font-size:2.3vh}
+.col td.rm{font-size:2.3vh;opacity:.85}
+.col th:nth-child(2),.col th:nth-child(3),.col td:nth-child(2),.col td:nth-child(3){width:11%;text-align:center}
+.b{display:inline-block;min-width:5vh;text-align:center;padding:.1vh .9vh;border-radius:.9vh;font-weight:700;font-size:2.7vh}
+.b1{background:#dfe3ff;color:#1d1ba0}.b2{background:#d6f0e0;color:#14663a}.b3{background:#ece0f8;color:#5a2a8a}
+.bS1{background:#ffe9a8;color:#6b4a00}.bS2{background:#1d1ba0;color:#fff}.bAL,.bV{background:#ffd9d9;color:#9b1c1c}
+.dim{opacity:.35}
+.lg{position:absolute;left:0;bottom:.8vh;width:100%;text-align:center;font-size:2vh;opacity:.85;padding:0 2vw}
 #bar{position:fixed;bottom:0;left:0;height:.9vh;background:#ffb400;width:0;z-index:6}
 #hint{position:fixed;bottom:1.6vh;right:2vw;font-size:1.8vh;color:#8a8ab5;z-index:6}
 </style>
@@ -43,14 +62,13 @@ li small.h{text-align:left;font-family:"Nirmala UI","Mangal","Noto Sans Devanaga
 <div id="bar"></div>
 <div id="hint">P add photos · ←/→ · Space pause · F fullscreen</div>
 <input type="file" id="pick" accept="image/*" multiple hidden>
+<script src="schedule.js"></script>
 <script>
+if(typeof SCHEDULE==="undefined"){var SCHEDULE=[],SCHED_SECONDS=30}
 // ===== EDIT YOUR CONTENT HERE =====
-var SECONDS = 12;      // time per slide
-var PIN_EVERY = 10;    // announcements slide appears after every N slides
-var ANN = [            // [English, Arabic, Hindi]
- ["Monthly PM schedule is on the board","جدول الصيانة الوقائية الشهري على اللوحة","मासिक PM शेड्यूल बोर्ड पर लगा है"],
- ["Toolbox talk every Sunday, 7:30 AM","اجتماع السلامة كل أحد الساعة 7:30 صباحاً","हर रविवार सुबह 7:30 बजे टूलबॉक्स टॉक"],
- ["Return borrowed tools to the tool crib","أعيدوا العدد المستعارة إلى المخزن","उधार लिए औज़ार टूल रूम में वापस करें"]];
+var SECONDS = 18;      // seconds per normal slide
+var PIN_EVERY = 25;    // the shift schedule (and announcements, if any) appear after every N slides
+var ANN = [];          // announcements [English, Arabic, Hindi] - leave empty for none
 var CATS = { // key: [emoji, English, Arabic, Hindi]
  ppe:["🦺","PPE","معدات الوقاية","पीपीई (सुरक्षा उपकरण)"],
  loto:["🔒","Lockout / Tagout","عزل الطاقة","लॉकआउट / टैगआउट"],
@@ -181,10 +199,11 @@ var Q = [ // [English, Arabic, Author, Hindi]
 ["Safety is everyone’s responsibility.","السلامة مسؤولية الجميع","Midal Cables","सुरक्षा सबकी ज़िम्मेदारी है"],
 ["Go home the same way you came – safe.","عد إلى بيتك كما جئت – بخير","Safety first","घर वैसे ही लौटें जैसे आए थे – सही-सलामत"]
 ];
+
 // ===== END OF CONTENT =====
 
 var stage=document.getElementById("stage"),bar=document.getElementById("bar");
-var pool=[],photos=[],queue=[],qi=0,th=0,paused=false,t0=Date.now(),curEl=null,count=0;
+var dur=SECONDS,pool=[],photos=[],queue=[],qi=0,th=0,paused=false,t0=Date.now(),curEl=null,count=0;
 function esc(s){var d=document.createElement("div");d.textContent=s;return d.innerHTML}
 function rebuildPool(){
   pool=D.map(function(d){return{k:"m",c:d[0],en:d[1],ar:d[2],hi:d[3]}})
@@ -194,10 +213,25 @@ function rebuildPool(){
 function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
 function makeQueue(){
   var a=shuffle(pool.slice()),out=[];
-  a.forEach(function(x,i){if(i%PIN_EVERY===0)out.push({k:"a"});out.push(x)});
+  var pins=(ANN.length?[{k:"a"}]:[]).concat(SCHEDULE.map(function(s){return{k:"sch",s:s}}));
+  a.forEach(function(x,i){if(i%PIN_EVERY===0)pins.forEach(function(p){out.push(p)});out.push(x)});
   queue=out;qi=0;
 }
+function sb(v){if(!v||v==="-")return '<span class="dim">–</span>';return '<span class="b b'+v.replace(/[^A-Za-z0-9]/g,"")+'">'+esc(v)+'</span>'}
+function schHtml(s){
+  var n=s.c.length,h='<div class="sh"><h2>'+esc(s.t)+' · '+esc(s.ar)+' · '+esc(s.hi)+'</h2><div class="sd">Weekly Shift Schedule · '+esc(s.d)+' · جدول الورديات · शिफ्ट सूची</div></div><div class="cols">';
+  s.c.forEach(function(col){
+    h+='<div class="col" style="width:'+(n>1?47:95)+'vw"><table><tr><th>Name الاسم</th><th>Shift الوردية</th><th>Fri الجمعة</th><th>Remarks ملاحظات</th></tr>';
+    col.forEach(function(bl){
+      if(bl.h)h+='<tr class="sub"><td colspan="4">'+esc(bl.h)+'</td></tr>';
+      bl.r.forEach(function(r){h+='<tr><td class="nm">'+esc(r[0])+(r[4]?' <small>'+esc(r[4])+'</small>':'')+'</td><td>'+sb(r[1])+'</td><td>'+sb(r[2])+'</td><td class="rm">'+esc(r[3]||"")+'</td></tr>'});
+    });
+    h+='</table></div>';
+  });
+  return h+'</div><div class="lg">Shift 1: 07:00–15:00 · 2: 15:00–23:00 · 3: 23:00–07:00 · S1: 07:00–19:00 · S2: 19:00–07:00 · A/L: Annual leave · V: Vacation · Fri = Friday duty (– = off)</div>';
+}
 function html(it){
+  if(it.k==="sch")return schHtml(it.s);
   if(it.k==="m"){var c=CATS[it.c];return '<div class="tag">'+c[0]+' '+c[1]+' · '+c[2]+' · '+c[3]+'</div><div class="en">'+esc(it.en)+'</div><div class="ar" dir="rtl">'+esc(it.ar)+'</div><div class="hi">'+esc(it.hi)+'</div>'}
   if(it.k==="q")return '<div class="qm">“</div><div class="en">'+esc(it.en)+'</div><div class="ar" dir="rtl">'+esc(it.ar)+'</div><div class="hi">'+esc(it.hi)+'</div><div class="by">— '+esc(it.by)+'</div>';
   if(it.k==="p")return '<div class="tag">From our archive · من الأرشيف</div><img src="'+it.src+'" alt=""><div class="by">'+esc(it.by)+'</div>';
@@ -206,16 +240,16 @@ function html(it){
 function show(){
   if(qi>=queue.length||qi<0){if(qi<0)qi=queue.length-1;else makeQueue()}
   var it=queue[qi],d=document.createElement("div");
-  th=(th+1+Math.floor(Math.random()*2))%3;
+  th=(th+1+Math.floor(Math.random()*2))%3;if(it.k==="sch")th=0;
   d.className="s th"+th+" fx"+Math.floor(Math.random()*3)+" "+it.k;
   d.innerHTML=html(it);stage.appendChild(d);
   void d.offsetWidth;d.classList.add("on");
   var old=curEl;if(old){old.classList.remove("on");setTimeout(function(){old.remove()},1000)}
-  curEl=d;t0=Date.now();
+  curEl=d;t0=Date.now();dur=(it.k==="sch"?SCHED_SECONDS:SECONDS);
 }
 function step(n){qi+=n;show()}
 setInterval(function(){
-  var p=Math.min((Date.now()-t0)/(SECONDS*1000),1);bar.style.width=(paused?0:p*100)+"%";
+  var p=Math.min((Date.now()-t0)/(dur*1000),1);bar.style.width=(paused?0:p*100)+"%";
   if(p>=1&&!paused)step(1);
 },100);
 function tick(){document.getElementById("clock").innerHTML=new Date().toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"})+"<br>"+new Date().toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"})}
@@ -234,6 +268,8 @@ document.getElementById("pick").addEventListener("change",function(e){
     if(++n===files.length){rebuildPool();makeQueue();show()}};r.readAsDataURL(f)});
 });
 rebuildPool();makeQueue();show();
+setTimeout(function(){var h=document.getElementById("hint");if(h)h.style.display="none"},8000);
+setInterval(function(){if(navigator.onLine)location.reload()},3600000); // refresh hourly so a new schedule.js shows up
 </script>
 </body>
 </html>
